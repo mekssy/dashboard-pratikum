@@ -10,6 +10,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
     <style>
         :root {
             --primary: #4f46e5;
@@ -204,12 +207,9 @@
         }
 
         .chart-placeholder {
-            height: 220px;
-            display: grid;
-            place-items: center;
-            color: #94a3b8;
-            font-size: 12px;
-            text-align: center;
+            height: 240px;
+            margin-top: 15px;
+            position: relative;
         }
 
         /* TABLE */
@@ -246,6 +246,33 @@
             padding: 15px 13px;
             font-size: 12px;
             border-bottom: 1px solid #f1f5f9;
+        }
+
+        tbody tr:hover {
+            background: #f8fafc;
+        }
+
+        .user-name {
+            font-weight: 700;
+            color: #334155;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 10px;
+            font-weight: 700;
+        }
+
+        .status-active {
+            background: #ccfbf1;
+            color: #0f766e;
+        }
+
+        .status-inactive {
+            background: #ffe4e6;
+            color: #be123c;
         }
 
         .empty {
@@ -357,7 +384,7 @@
             </div>
         </section>
 
-        <!-- CHARTS -->
+        <!-- USER ANALYTICS -->
         <section>
             <div class="section-title">
                 <h2>User Analytics</h2>
@@ -366,19 +393,23 @@
 
             <div class="charts">
 
+                <!-- REGISTRATION CHART -->
                 <div class="chart-card">
                     <h3>Registration Trends</h3>
                     <p>User registrations over the last 7 days</p>
+
                     <div class="chart-placeholder">
-                        Registration line chart will appear here.
+                        <canvas id="registrationChart"></canvas>
                     </div>
                 </div>
 
+                <!-- USER COMPOSITION -->
                 <div class="chart-card">
                     <h3>User Composition</h3>
-                    <p>New users compared with existing users</p>
+                    <p>Active and inactive user comparison</p>
+
                     <div class="chart-placeholder">
-                        User composition donut chart will appear here.
+                        <canvas id="compositionChart"></canvas>
                     </div>
                 </div>
 
@@ -400,11 +431,28 @@
                 </thead>
 
                 <tbody>
+                    {% for user in recent_users %}
                     <tr>
-                        <td colspan="4" class="empty">
-                            User data will appear here.
+                        <td class="user-name">{{ user.full_name }}</td>
+                        <td>{{ user.username }}</td>
+                        <td>
+                            {{ user.created_at.strftime('%d %b %Y, %H:%M') if user.created_at else '-' }}
+                        </td>
+                        <td>
+                            {% if user.is_active %}
+                                <span class="status status-active">Active</span>
+                            {% else %}
+                                <span class="status status-inactive">Inactive</span>
+                            {% endif %}
                         </td>
                     </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="4" class="empty">
+                            No users registered yet.
+                        </td>
+                    </tr>
+                    {% endfor %}
                 </tbody>
             </table>
         </section>
@@ -414,6 +462,118 @@
         </footer>
 
     </main>
+
+    <!-- CHART CONFIGURATION -->
+    <script>
+        // Registration Trends
+        const registrationLabels = {{ chart_labels | tojson }};
+        const registrationData = {{ chart_values | tojson }};
+
+        const registrationCanvas = document.getElementById('registrationChart');
+
+        new Chart(registrationCanvas, {
+            type: 'line',
+
+            data: {
+                labels: registrationLabels,
+
+                datasets: [{
+                    label: 'New Registrations',
+                    data: registrationData,
+
+                    borderColor: '#4f46e5',
+                    backgroundColor: 'rgba(79, 70, 229, 0.10)',
+
+                    borderWidth: 3,
+                    fill: true,
+                    tension: 0.4,
+
+                    pointBackgroundColor: '#4f46e5',
+                    pointBorderColor: '#ffffff',
+                    pointBorderWidth: 2,
+                    pointRadius: 5
+                }]
+            },
+
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            precision: 0
+                        },
+                        grid: {
+                            color: '#f1f5f9'
+                        }
+                    },
+
+                    x: {
+                        grid: {
+                            display: false
+                        }
+                    }
+                }
+            }
+        });
+
+
+        // User Composition
+        const activeUsers = {{ active_users | tojson }};
+        const inactiveUsers = {{ inactive_users | tojson }};
+
+        const compositionCanvas = document.getElementById('compositionChart');
+
+        new Chart(compositionCanvas, {
+            type: 'doughnut',
+
+            data: {
+                labels: ['Active Users', 'Inactive Users'],
+
+                datasets: [{
+                    data: [activeUsers, inactiveUsers],
+
+                    backgroundColor: [
+                        '#0d9488',
+                        '#e11d48'
+                    ],
+
+                    borderWidth: 0,
+                    hoverOffset: 8
+                }]
+            },
+
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+
+                cutout: '70%',
+
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+
+                        labels: {
+                            usePointStyle: true,
+                            padding: 20,
+                            font: {
+                                family: 'Plus Jakarta Sans',
+                                size: 11
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    </script>
 
 </body>
 </html>

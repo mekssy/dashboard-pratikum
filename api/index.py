@@ -226,49 +226,114 @@ def login():
 # ==========================================
 
 
+
 @app.route("/dashboard")
 @login_required
 def dashboard():
 
-    # Zona waktu Indonesia (WIB)
+    # Timezone Indonesia (WIB)
     wib = ZoneInfo("Asia/Jakarta")
     now = datetime.now(wib)
 
-    # Awal hari ini dalam WIB, lalu konversi ke UTC
+    # Batas waktu hari ini
     today_start = now.replace(
-        hour=0, minute=0, second=0, microsecond=0
+        hour=0,
+        minute=0,
+        second=0,
+        microsecond=0
     ).astimezone(timezone.utc)
 
-    # Batas 7 hari terakhir
+    # Batas tujuh hari terakhir
     seven_days_ago = (
         now - timedelta(days=6)
     ).replace(
-        hour=0, minute=0, second=0, microsecond=0
+        hour=0,
+        minute=0,
+        second=0,
+        microsecond=0
     ).astimezone(timezone.utc)
 
-    # Total seluruh user
+    # 1. Total users
     total_users = User.query.count()
 
-    # User baru hari ini
+    # 2. New users today
     new_users_today = User.query.filter(
         User.created_at >= today_start
     ).count()
 
-    # User baru selama 7 hari terakhir
+    # 3. New users in the last 7 days
     new_users_week = User.query.filter(
         User.created_at >= seven_days_ago
     ).count()
 
+    # 4. User composition
+    active_users = User.query.filter_by(
+        is_active=True
+    ).count()
+
+    inactive_users = User.query.filter_by(
+        is_active=False
+    ).count()
+
+    # 5. Registration trends
+    recent_registrations = User.query.filter(
+        User.created_at >= seven_days_ago
+    ).all()
+
+    daily_counts = {}
+
+    for i in range(7):
+        date = (now - timedelta(days=6-i)).date()
+        daily_counts[date] = 0
+
+    for user in recent_registrations:
+
+        created = user.created_at
+
+        if created.tzinfo is None:
+            created = created.replace(
+                tzinfo=timezone.utc
+            )
+
+        local_date = created.astimezone(wib).date()
+
+        if local_date in daily_counts:
+            daily_counts[local_date] += 1
+
+    chart_labels = [
+        date.strftime("%d %b")
+        for date in daily_counts
+    ]
+
+    chart_values = list(daily_counts.values())
+
+    # 6. Recent users
+    recent_users = User.query.order_by(
+        User.created_at.desc()
+    ).limit(5).all()
+
     return render_template(
         "dashboard.html",
+
         full_name=session["full_name"],
         username=session["username"],
         role=session["role"],
+
         total_users=total_users,
         new_users_today=new_users_today,
         new_users_week=new_users_week,
+
+        active_users=active_users,
+        inactive_users=inactive_users,
+
+        chart_labels=chart_labels,
+        chart_values=chart_values,
+
+        recent_users=recent_users,
+
         today=now.strftime("%d %B %Y")
     )
+
 
 
 
